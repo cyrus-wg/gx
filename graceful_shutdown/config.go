@@ -42,14 +42,14 @@ func (e HttpServerEntry) shutdown(ctx context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		logger.Warnw(ctx, "Graceful shutdown hard timeout reached while stopping http server", "name", e.Name, "duration_ms", time.Since(startTime).Milliseconds(), "error", ctx.Err())
+		logger.Warnw(ctx, "Graceful shutdown hard timeout reached while stopping http server", "name", e.Name, "duration_ms", msSince(startTime), "error", ctx.Err())
 		return nil
 	case err := <-errCh:
 		if err != nil {
-			logger.Errorw(ctx, "Error occurred while stopping http server", "name", e.Name, "duration_ms", time.Since(startTime).Milliseconds(), "error", err)
+			logger.Errorw(ctx, "Error occurred while stopping http server", "name", e.Name, "duration_ms", msSince(startTime), "error", err)
 			return fmt.Errorf("error occurred while stopping http server(%s): %w", e.Name, err)
 		}
-		logger.Infow(ctx, "Http server stopped", "name", e.Name, "duration_ms", time.Since(startTime).Milliseconds())
+		logger.Infow(ctx, "Http server stopped", "name", e.Name, "duration_ms", msSince(startTime))
 		return nil
 	}
 }
@@ -77,14 +77,18 @@ func (e CleanupEntry) shutdown(ctx context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		logger.Warnw(ctx, "Graceful shutdown hard timeout reached while running cleanup function", "name", e.Name, "duration_ms", time.Since(startTime).Milliseconds(), "error", ctx.Err())
+		logger.Warnw(ctx, "Graceful shutdown hard timeout reached while running cleanup function", "name", e.Name, "duration_ms", msSince(startTime), "error", ctx.Err())
 		return nil
 	case err := <-errCh:
 		if err != nil {
-			logger.Errorw(ctx, "Error occurred while running cleanup function", "name", e.Name, "duration_ms", time.Since(startTime).Milliseconds(), "error", err)
+			logger.Errorw(ctx, "Error occurred while running cleanup function", "name", e.Name, "duration_ms", msSince(startTime), "error", err)
 			return fmt.Errorf("error occurred while running cleanup function(%s): %w", e.Name, err)
 		}
-		logger.Infow(ctx, "Cleanup function completed", "name", e.Name, "duration_ms", time.Since(startTime).Milliseconds())
+		logger.Infow(ctx, "Cleanup function completed", "name", e.Name, "duration_ms", msSince(startTime))
 		return nil
 	}
+}
+
+func msSince(startTime time.Time) float64 {
+	return float64(time.Since(startTime).Nanoseconds()) / 1e6
 }

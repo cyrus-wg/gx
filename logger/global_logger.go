@@ -134,7 +134,7 @@ func GetFixedKeyValues() map[string]any {
 	return global.Load().GetFixedKeyValues()
 }
 
-func GetExtraFields() []string {
+func GetExtraFields() []ContextField {
 	return global.Load().GetExtraFields()
 }
 
@@ -148,6 +148,14 @@ func SetRequestID(ctx context.Context, requestID string) context.Context {
 
 func GetRequestID(ctx context.Context) string {
 	return global.Load().GetRequestID(ctx)
+}
+
+func SetTraceID(ctx context.Context, traceID string) context.Context {
+	return global.Load().SetTraceID(ctx, traceID)
+}
+
+func GetTraceID(ctx context.Context) string {
+	return global.Load().GetTraceID(ctx)
 }
 
 func GetExtraKeyValuePairs(ctx context.Context) map[string]any {

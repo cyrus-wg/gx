@@ -3,7 +3,10 @@ package gracefulshutdown
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/cyrus-wg/gx/logger"
@@ -29,6 +32,15 @@ import (
 // further stage and bails out of the current one without waiting for in-flight
 // entries, which keep running detached in the background.
 func Shutdown(ctx context.Context, manager ShutdownManager) {
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	sig := <-quit
+
+	logger.Infow(ctx, "Received shutdown signal", "signal", sig)
+	if len(manager.OnShutdown) == 0 {
+		logger.Info(ctx, "Shutdown call with no stages, stop immediately")
+		return
+	}
 
 	hardTimeout := manager.HardTimeout
 	if hardTimeout <= 0 {
@@ -73,7 +85,7 @@ func Shutdown(ctx context.Context, manager ShutdownManager) {
 		}
 	}
 
-	logger.Infow(ctx, "Graceful shutdown completed", "duration_ms", time.Since(startTime).Milliseconds())
+	logger.Infow(ctx, "Graceful shutdown completed", "duration_ms", msSince(startTime))
 }
 
 func nameEntry(entry ShutdownEntry, stage, innerIndex int) ShutdownEntry {

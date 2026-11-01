@@ -3,6 +3,7 @@ package logger
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -146,7 +147,7 @@ func (l *Logger) GetFixedKeyValues() map[string]any {
 	return l.fixedKeyValues
 }
 
-func (l *Logger) GetExtraFields() []string {
+func (l *Logger) GetExtraFields() []ContextField {
 	return l.extraFields
 }
 
@@ -167,35 +168,61 @@ func (l *Logger) GetRequestID(ctx context.Context) string {
 	return ""
 }
 
+// SetTraceID returns a new context with the given trace ID set. This is used to
+// propagate the trace ID through the call chain so logs can be correlated
+// across the request flow.
+func (l *Logger) SetTraceID(ctx context.Context, traceID string) context.Context {
+	return context.WithValue(ctx, traceIDKey, traceID)
+}
+
+func (l *Logger) GetTraceID(ctx context.Context) string {
+	if traceID, ok := ctx.Value(traceIDKey).(string); ok {
+		return traceID
+	}
+	return ""
+}
+
 func (l *Logger) GetExtraKeyValuePairs(ctx context.Context) map[string]any {
 	if len(l.extraFields) == 0 {
 		return make(map[string]any)
 	}
 
 	extra := make(map[string]any, len(l.extraFields))
-	for _, key := range l.extraFields {
-		if value := ctx.Value(key); value != nil {
-			extra[key] = value
+	for _, field := range l.extraFields {
+		if field.Label == "" {
+			continue
+		}
+		if value := ctx.Value(field.Key); value != nil {
+			extra[field.Label] = value
 		}
 	}
 
 	return extra
 }
 
+const (
+	requestIdLogKey = "app." + string(requestIDKey)
+	traceIdLogKey   = "app." + string(traceIDKey)
+	labelsLogKey    = "app.labels"
+)
+
 func (l *Logger) combineAttributes(ctx context.Context, keysAndValues ...any) []any {
-	combined := make([]any, 0, len(l.fixedKeyValues)*2+len(l.extraFields)*2+2+len(keysAndValues))
+	combined := make([]any, 0, len(keysAndValues)+3)
 
-	for k, v := range l.fixedKeyValues {
-		combined = append(combined, k, v)
-	}
+	labels := make(map[string]any, len(l.fixedKeyValues)+len(l.extraFields)+2)
+	maps.Copy(labels, l.fixedKeyValues)
+	maps.Copy(labels, l.GetExtraKeyValuePairs(ctx))
+
 	if requestID := l.GetRequestID(ctx); requestID != "" {
-		combined = append(combined, string(requestIDKey), requestID)
+		combined = append(combined, requestIdLogKey, requestID)
+		labels[string(requestIDKey)] = requestID
+	}
+	if traceID := l.GetTraceID(ctx); traceID != "" {
+		combined = append(combined, traceIdLogKey, traceID)
+		labels[string(traceIDKey)] = traceID
 	}
 
-	for k, v := range l.GetExtraKeyValuePairs(ctx) {
-		combined = append(combined, k, v)
-	}
-
+	combined = append(combined, labelsLogKey, labels)
 	combined = append(combined, keysAndValues...)
 	return combined
 }
