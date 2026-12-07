@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"time"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
@@ -153,7 +154,7 @@ func (l *Logger) GetExtraFields() []ContextField {
 
 // GenerateRequestID generates a new request ID, which is a UUIDv4 with the configured prefix.
 func (l *Logger) GenerateRequestID() string {
-	return l.requestIDPrefix + uuid.NewString()
+	return l.requestIDPrefix + uuid.NewString() + "_" + fmt.Sprint(time.Now().UnixMilli())
 }
 
 // SetRequestID returns a new context with the given request ID set. This is used to propagate the request ID through the call chain.
